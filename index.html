@@ -1,114 +1,37 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111313">
-  <meta name="description" content="MultiFix Aluminium, Granite and Glass. Explore aluminium doors, windows, patio sliders and shower cubicles.">
-  <title>MultiFix | Aluminium, Granite & Glass</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="assets/images/multifix-hero.webp" fetchpriority="high">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10191c" />
+  <meta name="description" content="A demonstration architectural products showroom website. Explore aluminium doors, windows, glass and interior finishing concepts." />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Your Brand | Architectural Showroom Demo</title>
+  <meta property="og:title" content="Your Brand | Architectural Showroom Demo" />
+  <meta property="og:description" content="An interactive website demonstration for architectural products and finishes." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/work/sliding-doors-01.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html,body{margin:0;background:#10191c}
+    #boot{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:12px;background:#10191c}
+    #boot img{width:190px;height:70px;object-fit:contain}
+    #boot i{display:block;width:42px;height:3px;border-radius:3px;background:linear-gradient(90deg,#f28a24 0 48%,#69c82d 48% 76%,#159fc4 76%)}
+  </style>
 </head>
 <body>
-  <header class="site-header" id="top">
-    <a class="brand" href="#top" aria-label="MultiFix home">
-      <img class="brand-logo" src="assets/images/multifix-official-logo.webp" alt="MultiFix Aluminium Granite and Glass">
-    </a>
-    <button class="menu-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
-    <nav class="nav">
-      <a href="#work">Our work</a><a href="#services">What we do</a><a href="#about">About</a>
-      <a class="nav-cta" href="#contact">Start a project <span>↗</span></a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-image"></div>
-      <div class="hero-shade"></div>
-      <div class="hero-content">
-        <h1 class="reveal">A better frame<br>for <em>every space.</em></h1>
-        <p class="hero-lede reveal">Aluminium. Granite. Glass.<br>Crafted details that shape the spaces you call home.</p>
-        <div class="hero-actions reveal">
-          <a class="button button-orange" href="#work">Explore our work <span>↗</span></a>
-          <a class="text-link" href="#services">Discover what we do <span>↓</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="intro section-pad" id="about">
-      
-      <div class="intro-grid">
-        <h2 class="reveal">Built around<br><em>your vision.</em></h2>
-        <div class="intro-copy reveal">
-          <p class="large-copy">The right details change everything.</p>
-          <p>From aluminium doors and windows to shower cubicles, office partitions, granite cills, putty glazing and steel works, MultiFix handles practical improvements for homes and businesses.</p>
-          <a class="under-link" href="#contact">Let's discuss your project <span>↗</span></a>
-        </div>
-      </div>
-      <div class="material-strip reveal">
-        <div><span class="material-number">01</span><b>Aluminium</b><small>Doors & windows</small></div>
-        <div><span class="material-number">02</span><b>Granite</b><small>Granite cills</small></div>
-        <div><span class="material-number">03</span><b>Glass</b><small>Open, light-filled spaces</small></div>
-      </div>
-    </section>
-
-    <section class="services section-pad" id="services">
-      <div class="section-heading">
-        <div><h2 class="reveal">Made to <em>fit.</em></h2></div>
-        <p class="section-note reveal">Explore the range of products and installations in our collection.</p>
-      </div>
-      <div class="service-grid" id="serviceGrid"></div>
-    </section>
-
-    <section class="work section-pad" id="work">
-      <div class="section-heading work-heading">
-        <div><h2 class="reveal">Work that <em>speaks.</em></h2></div>
-        <p class="section-note reveal">A closer look at the doors, windows and glasswork in our project gallery.</p>
-      </div>
-      <div class="filter-row" id="filters" aria-label="Filter projects"></div>
-      <div class="gallery-grid" id="gallery"></div>
-      <div class="gallery-foot"><span id="resultCount"></span></div>
-    </section>
-
-    <section class="statement">
-      <div class="statement-image"></div><div class="statement-overlay"></div>
-      <div class="statement-content reveal"><h2>Spaces feel different<br>when details <em>matter.</em></h2><a class="button button-light" href="#contact">Bring your idea to life <span>↗</span></a></div>
-    </section>
-
-    <section class="contact section-pad" id="contact">
-      
-      <div class="contact-grid">
-        <div><h2 class="reveal">Let's make<br>it <em>happen.</em></h2><p class="contact-note reveal">Tell us what you're planning. We'll help you take the next step.</p></div>
-        <div class="contact-panel reveal">
-          
-          <p>Looking for doors, windows, shower cubicles or a custom finish?</p>
-          <div class="contact-details">
-            <a href="tel:+263774268284">+263 77 426 8284</a>
-            <a href="https://wa.me/263774268284" target="_blank" rel="noopener">WhatsApp MultiFix ↗</a>
-            <a href="mailto:multifixaluminium@gmail.com">multifixaluminium@gmail.com</a>
-            <span>53 Rotten Row, Harare, Zimbabwe</span>
-          </div>
-          <a class="button button-orange" href="https://wa.me/263774268284" target="_blank" rel="noopener">Send a project enquiry <span>↗</span></a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <a class="brand footer-brand" href="#top"><img class="brand-logo" src="assets/images/multifix-official-logo.webp" alt="MultiFix Aluminium Granite and Glass"></a>
-    <span class="footer-address">53 Rotten Row, Harare, Zimbabwe</span><a href="#top" class="back-top">BACK TO TOP ↑</a>
-    <div class="footer-bottom"><span>© <span id="year"></span> MULTIFIX</span><span>+263 77 426 8284</span></div>
-  </footer>
-
-  <div class="lightbox" id="lightbox" aria-hidden="true">
-    <button class="lightbox-close" aria-label="Close image">×</button>
-    <button class="lightbox-prev" aria-label="Previous image">←</button>
-    <figure><img src="" alt=""><figcaption></figcaption></figure>
-    <button class="lightbox-next" aria-label="Next image">→</button>
-  </div>
-  <script src="assets/js/main.js"></script>
+  <div id="boot" aria-label="Loading website demonstration"><img src="/brand/demo-logo.svg" alt="Your Brand demo" /><i></i></div>
+  <div id="root"></div>
+  <noscript>
+    <main style="padding:32px;background:#10191c;color:#f5f1ea;font:16px/1.6 system-ui,sans-serif">
+      <h1>Your Brand — Architectural Showroom Demo</h1>
+      <p>Interactive sample website for aluminium doors, windows, glass and interior finishing.</p>
+      <p>Sample imagery is included for layout demonstration only. Replace it with your own approved project photography.</p>
+    </main>
+  </noscript>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

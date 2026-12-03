@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 110" role="img" aria-labelledby="t">
+<title id="t">Your Brand demo logo</title>
+<rect x="5" y="12" width="82" height="82" rx="8" fill="none" stroke="#f28a24" stroke-width="3"/>
+<path d="M27 69V37h14l12 18 12-18h8v32H59V56L53 66h-2l-7-10v13z" fill="#f5f3ed"/>
+<text x="108" y="58" fill="#f5f3ed" font-family="Arial,sans-serif" font-size="39" font-weight="700" letter-spacing="-1">YOUR BRAND</text>
+<text x="110" y="83" fill="#b4beb9" font-family="Arial,sans-serif" font-size="11" letter-spacing="3">ARCHITECTURAL SHOWROOM DEMO</text>
+</svg>
