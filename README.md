@@ -14,3 +14,11 @@ Open `index.html` in a browser, or serve this folder with any static server.
 
 ## Stack
 HTML, CSS and vanilla JavaScript. Images are optimized WebP files.
+
+
+## Image performance
+- Hero image is preloaded with high fetch priority.
+- Gallery and service cards use 480px WebP thumbnails with lazy loading and async decoding.
+- Full-size WebP originals remain available for the gallery lightbox.
+- The secondary statement image is requested only as it approaches the viewport.
+- The official logo is served as a compact WebP asset.
