@@ -1,612 +1,547 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CFG, wa, HOTSPOTS, PROJECT_TYPES, PRODUCTS, FINISHES, DEFAULT_FINISH, CHAPTERS, CH_P } from './config'
-import { WORK } from './work'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CFG, waLink, telLink, EXTRA_SERVICES } from './config'
+import { RANGES, ALL_PHOTOS, PHOTO_BY_ID, photosOf } from './data'
+import { track } from './track'
 
-const CAPS = [
-  'Spaces, finished with precision.',
-  'Doors & windows, made to fit.',
-  'Everyday spaces, carefully finished.',
-  'Glass, glazing & steelwork.',
-  'Office spaces, clearly defined.',
-  'Let’s shape your next project.',
-]
-const NAV = [
-  ['Home', 0],
-  ['Doors & windows', 1],
-  ['Shower & glazing', 2],
-  ['Commercial', 3],
-  ['Our work', 'our-work'],
-  ['Contact', 'contact'],
-]
-const GROUPS = [
-  {
-    title: 'Doors',
-    intro: 'Door options for residential and other project openings.',
-    items: ['Sliding doors', 'Hinged doors', 'Patio sliding doors', 'Kitchen stable doors'],
-  },
-  {
-    title: 'Windows',
-    intro: 'Aluminium window styles for residential and commercial spaces.',
-    items: ['NC4F windows', 'ND4F windows'],
-  },
-  {
-    title: 'Glass & interiors',
-    intro: 'Glasswork and room divisions for home and workplace environments.',
-    items: ['Shower cubicles', 'Office partitioning', 'Putty glazing'],
-  },
-  {
-    title: 'Finishing & building',
-    intro: 'Finishing options for residential and commercial projects.',
-    items: ['Granite cills', 'Steel works', 'Renovations'],
-  },
-]
-const CATEGORY_LABELS = [...new Map(WORK.map((item) => [item.category, item.label])).entries()]
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const scrollToId = (id) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
+const pad = (n) => String(n).padStart(2, '0')
+const exploreTarget = (range) => Math.min(3, range.photos.length)
+const siteBase = () => `${location.origin}${location.pathname}`
 
-const COLLECTION_COPY = {
-  'sliding-doors': { line: 'Open up your space.', detail: 'Smooth-gliding aluminium doors for modern living.' },
-  'kitchen-stable-doors': { line: 'Practical by design.', detail: 'A functional door solution for everyday kitchen spaces.' },
-  'hinged-doors': { line: 'A stronger first impression.', detail: 'Aluminium door solutions built around your space.' },
-  'nc4f-windows': { line: 'Let the light in.', detail: 'Aluminium window systems for clean, practical spaces.' },
-  'nd4f-windows': { line: 'Designed around your view.', detail: 'Explore our aluminium window installations.' },
-  'patio-sliding-doors': { line: 'Bring the outside closer.', detail: 'Connect indoor spaces with the outdoors.' },
-  'sliding-door-projects': { line: 'See the difference in detail.', detail: 'Sample project imagery for this website demonstration.' },
-  'shower-cubicles': { line: 'A cleaner bathroom finish.', detail: 'Glass shower enclosures for contemporary bathrooms.' },
+// Round-robin across ranges so the mixed feed never shows one product type in a long run.
+const INTERLEAVED = (() => {
+  const lists = RANGES.map((range) => photosOf(range.id))
+  const out = []
+  for (let i = 0; lists.some((list) => i < list.length); i += 1) lists.forEach((list) => list[i] && out.push(list[i]))
+  return out
+})()
+
+function usePersisted(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      const raw = localStorage.getItem(key)
+      return raw ? JSON.parse(raw) : initial
+    } catch (error) { return initial }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(value)) } catch (error) { /* storage can be unavailable */ }
+  }, [key, value])
+  return [value, setValue]
 }
 
-const thumbFor = (src) => src.replace('/work/', '/work/thumbs/').replace(/\.webp$/i, '-thumb.webp')
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const WA_PATH = 'M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.5L3 21zM9 8.5c0 3 3 6 6 6l1.2-1.4-2-1-1 .6c-.8-.3-1.6-1.1-1.9-1.9l.6-1-1-2L9 8.5z'
-const Icon = ({ d }) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
+const Heart = ({ filled }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />
+  </svg>
+)
+const WaIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.5L3 21zM9 8.5c0 3 3 6 6 6l1.2-1.4-2-1-1 .6c-.8-.3-1.6-1.1-1.9-1.9l.6-1-1-2L9 8.5z" />
+  </svg>
+)
+const Mark = () => (
+  <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+    <path d="M5 6h7l8 20h-7z" fill="#f28a24" />
+    <path d="M13 6h6l7 18h-6z" fill="#69c82d" />
+    <path d="M21 6h5l4 10h-5z" fill="#159fc4" />
   </svg>
 )
 
 export default function App() {
-  const cv = useRef(null)
-  const story = useRef(null)
-  const load = useRef(null)
-  const modalRef = useRef(null)
-  const lastFocus = useRef(null)
-  const sc = useRef(null)
+  const [rangeId, setRangeId] = useState(RANGES[0].id)
+  const [index, setIndex] = useState(0)
+  const [shortlist, setShortlist] = usePersisted('mf:shortlist', [])
+  const [seen, setSeen] = usePersisted('mf:seen', {})
+  const [nudged, setNudged] = usePersisted('mf:nudged', false)
+  const [lb, setLb] = useState(null) // { ids, i }
+  const [drawer, setDrawer] = useState(null) // { product }
+  const [feedFilter, setFeedFilter] = useState('all')
+  const [feedLimit, setFeedLimit] = useState(8)
+  const [toast, setToast] = useState('')
+  const stageTouch = useRef(null)
+  const thumbsRef = useRef(null)
+  const sentinel = useRef(null)
+  const lbPushed = useRef(false)
 
-  const [panel, setPanel] = useState(null)
-  const [form, setForm] = useState(false)
-  const [finish, setFinish] = useState(DEFAULT_FINISH)
-  const [ov, setOv] = useState({ door: null, water: null, shop: null })
-  const [chapter, setChapter] = useState(0)
-  const [hsOn, setHsOn] = useState(false)
-  const [sent, setSent] = useState(false)
-  const [preparedMessage, setPreparedMessage] = useState('')
-  const [filter, setFilter] = useState('all')
-  const [visiblePhotoCount, setVisiblePhotoCount] = useState(6)
-  const [activeCollectionIndex, setActiveCollectionIndex] = useState(0)
-  const carouselTouch = useRef(null)
-  const [activeImage, setActiveImage] = useState(null)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const saved = useMemo(() => shortlist.filter((id) => PHOTO_BY_ID[id]), [shortlist])
+  const range = RANGES.find((item) => item.id === rangeId)
+  const rangeIndex = RANGES.findIndex((item) => item.id === rangeId)
+  const rangePhotos = useMemo(() => photosOf(rangeId), [rangeId])
+  const n = rangePhotos.length
+  const photo = rangePhotos[index]
 
-  const collections = useMemo(() => CATEGORY_LABELS.map(([id, label], index) => {
-    const photos = WORK.filter((item) => item.category === id)
-    return { id, label, index, photos, count: photos.length, cover: photos[0], peeks: photos.slice(1, 3) }
-  }), [])
+  const seenIn = (r) => r.photos.filter((p) => seen[p.id]).length
+  const isExplored = (r) => seenIn(r) >= exploreTarget(r)
+  const exploredCount = RANGES.filter(isExplored).length
+  const seenTotal = Object.keys(seen).filter((id) => PHOTO_BY_ID[id]).length
 
-  const filteredWork = useMemo(
-    () => filter === 'all' ? WORK : WORK.filter((item) => item.category === filter),
-    [filter],
-  )
+  // Prefer sending people to a range they haven't explored yet.
+  const nextRange = useMemo(() => {
+    const after = [...RANGES.slice(rangeIndex + 1), ...RANGES.slice(0, rangeIndex)]
+    return after.find((r) => !isExplored(r)) || after[0]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeIndex, seen])
 
-  const chooseCollection = (id) => {
-    setFilter(id)
-    setVisiblePhotoCount(6)
-    setActiveImage(null)
+  const markSeen = useCallback((id) => {
+    setSeen((current) => {
+      if (current[id]) return current
+      track('photo_view', { photo: id })
+      return { ...current, [id]: 1 }
+    })
+  }, [setSeen])
+
+  useEffect(() => { if (photo) markSeen(photo.id) }, [photo, markSeen])
+
+  // One gentle nudge toward the shortlist once someone has really been browsing.
+  useEffect(() => {
+    if (seenTotal >= 6 && saved.length === 0 && !nudged && !drawer && !lb) {
+      setNudged(true)
+      setToast('Tap the heart on designs you like, then send them all to us on WhatsApp in one go.')
+      const timer = setTimeout(() => setToast(''), 7000)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [seenTotal, saved.length, nudged, drawer, lb, setNudged])
+
+  const toggleShort = (id) => {
+    const on = saved.includes(id)
+    track(on ? 'shortlist_remove' : 'shortlist_add', { photo: id })
+    setShortlist(on ? saved.filter((x) => x !== id) : [...saved, id])
   }
 
-  const moveCollection = (direction) => {
-    setActiveCollectionIndex((current) => (current + direction + collections.length) % collections.length)
+  const selectRange = (id, { scroll = true } = {}) => {
+    setRangeId(id)
+    setIndex(0)
+    track('range_select', { range: id })
+    if (scroll) requestAnimationFrame(() => scrollToId('explore'))
   }
 
-  const handleCarouselTouchStart = (event) => {
-    carouselTouch.current = event.touches[0].clientX
-  }
-
-  const handleCarouselTouchEnd = (event) => {
-    if (carouselTouch.current === null) return
-    const delta = event.changedTouches[0].clientX - carouselTouch.current
-    if (Math.abs(delta) > 38) moveCollection(delta < 0 ? 1 : -1)
-    carouselTouch.current = null
+  const stageGo = (direction) => {
+    if (direction > 0 && index >= n) { selectRange(nextRange.id, { scroll: false }); return }
+    setIndex((i) => (direction > 0 ? i + 1 : (i - 1 + n) % n))
   }
 
   useEffect(() => {
-    let cancelled = false
-    let showroom = null
-    let storyObserver = null
-    // Show the branded static hero immediately; the 3D scene upgrades it when ready.
-    document.getElementById('boot')?.remove()
-    load.current?.classList.add('off')
+    const strip = thumbsRef.current
+    const node = strip?.children[Math.min(index, n - 1)]
+    if (strip && node) strip.scrollTo({ left: node.offsetLeft - strip.clientWidth / 2 + node.clientWidth / 2, behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [index, rangeId, n])
 
-    const loadShowroom = async () => {
-      try {
-        // Keep Three.js and the procedural 3D scene out of the first application chunk.
-        const { createShowroom } = await import('./scene')
-        if (cancelled) return
-        const ui = {
-          story: story.current,
-          load: load.current,
-          lbs: [...document.querySelectorAll('.lb')],
-          caps: [...document.querySelectorAll('.cap')],
-          hotspots: [...document.querySelectorAll('.hs')].map((el) => ({ id: el.dataset.id, el })),
-          onChapter: setChapter,
-          onHotspotsVisible: (visible) => { setHsOn(visible); if (!visible) setPanel(null) },
-          onNoGL: () => {
-            document.body.classList.add('nogl')
-            load.current?.classList.add('off')
-          },
-        }
-        showroom = createShowroom(cv.current, ui)
-        sc.current = showroom
-        document.getElementById('boot')?.remove()
-
-        if (story.current && showroom && 'IntersectionObserver' in window) {
-          storyObserver = new IntersectionObserver(([entry]) => {
-            showroom?.setActive(entry.isIntersecting)
-          }, { threshold: 0 })
-          storyObserver.observe(story.current)
-        }
-      } catch (error) {
-        if (cancelled) return
-        console.error('Your Brand 3D showroom could not be loaded:', error)
-        document.body.classList.add('nogl')
-        load.current?.classList.add('off')
-        document.getElementById('boot')?.remove()
+  // ---- Lightbox with deep links (#p/<photo-id>) ----
+  const openLightbox = (ids, i) => {
+    setLb({ ids, i })
+    try { history.pushState({ lb: 1 }, '', `#p/${ids[i]}`); lbPushed.current = true } catch (error) { /* ignore */ }
+    track('lightbox_open', { photo: ids[i] })
+  }
+  const closeLightbox = () => {
+    if (lbPushed.current) { lbPushed.current = false; history.back(); return }
+    try { history.replaceState(null, '', location.pathname + location.search) } catch (error) { /* ignore */ }
+    setLb(null)
+  }
+  useEffect(() => {
+    const fromHash = () => {
+      const match = location.hash.match(/^#p\/([a-z0-9-]+)$/)
+      if (match && PHOTO_BY_ID[match[1]]) {
+        const ids = photosOf(PHOTO_BY_ID[match[1]].rangeId).map((p) => p.id)
+        setLb((current) => (current && current.ids[current.i] === match[1] ? current : { ids, i: ids.indexOf(match[1]) }))
+      } else {
+        setLb(null)
       }
     }
-
-    loadShowroom()
-    return () => {
-      cancelled = true
-      storyObserver?.disconnect()
-      showroom?.dispose()
-      sc.current = null
-    }
+    if (location.hash.startsWith('#p/')) fromHash()
+    const onPop = () => { fromHash(); lbPushed.current = location.hash.startsWith('#p/') }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
-
+  const lbId = lb ? lb.ids[lb.i] : null
   useEffect(() => {
-    sc.current?.setFinish(finish)
-  }, [finish])
+    if (!lbId) return
+    markSeen(lbId)
+    try { history.replaceState(history.state, '', `#p/${lbId}`) } catch (error) { /* ignore */ }
+  }, [lbId, markSeen])
 
+  // ---- Infinite feed ----
+  const feedList = feedFilter === 'all' ? INTERLEAVED : photosOf(feedFilter)
   useEffect(() => {
-    if (!form) return undefined
-    lastFocus.current = document.activeElement
-    const previousOverflow = document.body.style.overflow
+    const node = sentinel.current
+    if (!node || !('IntersectionObserver' in window)) return undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setFeedLimit((limit) => limit + 8)
+    }, { rootMargin: '600px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [feedFilter])
+
+  const openDrawer = (product = '') => { track('enquiry_open', { product }); setDrawer({ product }) }
+
+  return (
+    <>
+      <a className="skip" href="#explore">Skip to products</a>
+
+      <header className="top wrap">
+        <a className="brand" href="#top" aria-label="Multifix home"><Mark /><span><b>Multifix</b><small>ALUMINIUM · GRANITE · GLASS</small></span></a>
+        <nav aria-label="Main">
+          <button onClick={() => scrollToId('explore')}>Products</button>
+          <button onClick={() => scrollToId('all-work')}>All work</button>
+          <button onClick={() => scrollToId('services')}>Services</button>
+          <button onClick={() => scrollToId('contact')}>Contact</button>
+        </nav>
+        <button className="btn sm" onClick={() => openDrawer()}>Get a quote{saved.length > 0 && <span className="badge">{saved.length}</span>}</button>
+      </header>
+
+      <main id="top">
+        <section className="hero wrap" aria-labelledby="hero-title">
+          <p className="eyebrow">REAL INSTALLATIONS · HARARE</p>
+          <h1 id="hero-title">See the work.<br /><em>Pick your style.</em></h1>
+          <p className="hero-sub">Doors, windows and glass fitted by Multifix. Choose a range to start browsing, tap the heart on what you like and send your shortlist to us on WhatsApp.</p>
+          <ul className="rail" aria-label="Product ranges">
+            {RANGES.map((item, i) => (
+              <li key={item.id}>
+                <button className="tile-range" onClick={() => selectRange(item.id)} aria-label={`Explore ${item.name}, ${item.photos.length} photographs`}>
+                  <img src={photosOf(item.id)[0].thumb} alt="" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" width={photosOf(item.id)[0].w} height={photosOf(item.id)[0].h} />
+                  <span className="tile-shade" aria-hidden="true" />
+                  <span className="tile-no">{pad(i + 1)}</span>
+                  <span className="tile-copy"><strong>{item.name}</strong><small>{item.photos.length} photos <i aria-hidden="true">→</i></small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="trust">Aluminium · Granite · Glass<span aria-hidden="true"> · </span>{CFG.facebookLikes} likes on Facebook</p>
+        </section>
+
+        <div className="rangebar" role="navigation" aria-label="Product ranges">
+          <div className="wrap rangebar-in">
+            <div className="chips">
+              {RANGES.map((item) => (
+                <button key={item.id} className={`chip${item.id === rangeId ? ' on' : ''}`} aria-current={item.id === rangeId ? 'true' : undefined} onClick={() => selectRange(item.id)}>
+                  {isExplored(item) && <span className="tick" aria-label="explored">✓</span>}{item.name}
+                </button>
+              ))}
+            </div>
+            <div className="meter" title="Ranges you have browsed">
+              <span className="meter-bar" aria-hidden="true"><i style={{ width: `${(exploredCount / RANGES.length) * 100}%` }} /></span>
+              <span>{exploredCount}/{RANGES.length} explored</span>
+            </div>
+          </div>
+        </div>
+
+        <section id="explore" className="explorer wrap" aria-labelledby="range-title">
+          <div className="explorer-head">
+            <p className="eyebrow">RANGE {pad(rangeIndex + 1)} / {pad(RANGES.length)}</p>
+            <h2 id="range-title">{range.name}</h2>
+            <p>{range.blurb}</p>
+          </div>
+
+          <div
+            className="stage"
+            role="group"
+            aria-roledescription="carousel"
+            aria-label={`${range.name} photographs`}
+            tabIndex={0}
+            style={photo ? { '--bg': `url(${photo.thumb})` } : { '--bg': `url(${nextRange.photos.length ? photosOf(nextRange.id)[0].thumb : ''})` }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') { event.preventDefault(); stageGo(1) }
+              if (event.key === 'ArrowLeft') { event.preventDefault(); stageGo(-1) }
+            }}
+            onTouchStart={(event) => { stageTouch.current = event.touches[0].clientX }}
+            onTouchEnd={(event) => {
+              if (stageTouch.current === null) return
+              const delta = event.changedTouches[0].clientX - stageTouch.current
+              if (Math.abs(delta) > 40) stageGo(delta < 0 ? 1 : -1)
+              stageTouch.current = null
+            }}
+          >
+            <span className="stage-bg" aria-hidden="true" />
+            {photo ? (
+              <button className="stage-photo" key={photo.id} onClick={() => openLightbox(rangePhotos.map((p) => p.id), index)} aria-label="View this photograph full screen">
+                <img src={photo.src} alt={photo.alt} width={photo.w} height={photo.h} decoding="async" />
+              </button>
+            ) : (
+              <div className="handoff" key="handoff">
+                <p className="eyebrow">YOU'VE SEEN ALL {n} {range.name.toUpperCase()}</p>
+                <img src={photosOf(nextRange.id)[0].thumb} alt="" />
+                <h3>Up next: {nextRange.name}</h3>
+                <p>{nextRange.blurb}</p>
+                <button className="btn" onClick={() => selectRange(nextRange.id, { scroll: false })}>Explore {nextRange.name} →</button>
+                <button className="btn ghost" onClick={() => openDrawer(range.name)}>Ask about {range.name.toLowerCase()}</button>
+              </div>
+            )}
+            <button className="arrow prev" onClick={() => stageGo(-1)} aria-label="Previous photograph">←</button>
+            <button className="arrow next" onClick={() => stageGo(1)} aria-label={index >= n ? `Go to ${nextRange.name}` : 'Next photograph'}>→</button>
+            {photo && (
+              <>
+                <span className="stage-count">{pad(index + 1)} / {pad(n)}</span>
+                {photo.tag && <span className="stage-tag">{photo.tag}</span>}
+                <button className={`heart${saved.includes(photo.id) ? ' on' : ''}`} onClick={() => toggleShort(photo.id)} aria-pressed={saved.includes(photo.id)} aria-label={saved.includes(photo.id) ? 'Remove from shortlist' : 'Add to shortlist'}><Heart filled={saved.includes(photo.id)} /></button>
+              </>
+            )}
+          </div>
+
+          <div className="thumbs" ref={thumbsRef} aria-label="Photographs in this range">
+            {rangePhotos.map((p, i) => (
+              <button key={p.id} className={i === index ? 'on' : ''} onClick={() => setIndex(i)} aria-label={`Show photograph ${i + 1}`} aria-current={i === index ? 'true' : undefined}>
+                <img src={p.thumb} alt="" loading="lazy" decoding="async" />
+              </button>
+            ))}
+            <button className={`thumb-next${index >= n ? ' on' : ''}`} onClick={() => setIndex(n)} aria-label={`Next range: ${nextRange.name}`}><span>Next<br />range →</span></button>
+          </div>
+
+          <div className="explorer-actions">
+            <button className="btn" onClick={() => openDrawer(range.name)}><WaIcon />Ask about {range.name.toLowerCase()}</button>
+            {photo && <button className="btn ghost" onClick={() => toggleShort(photo.id)}><Heart filled={saved.includes(photo.id)} />{saved.includes(photo.id) ? 'Shortlisted' : 'Add to shortlist'}</button>}
+          </div>
+        </section>
+
+        <section className="more wrap" aria-labelledby="more-title">
+          <h2 id="more-title">Keep exploring</h2>
+          <ul className="more-grid">
+            {[...RANGES].filter((item) => item.id !== rangeId).sort((a, b) => Number(isExplored(a)) - Number(isExplored(b))).map((item) => (
+              <li key={item.id}>
+                <button className="more-card" onClick={() => selectRange(item.id)}>
+                  <img src={photosOf(item.id)[0].thumb} alt="" loading="lazy" decoding="async" />
+                  <span className="more-copy"><strong>{item.name}</strong><small>{isExplored(item) ? '✓ Explored' : `${item.photos.length} photos · New`}</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {exploredCount === RANGES.length && (
+            <p className="done">You've browsed every range. {saved.length ? 'Send your shortlist and we will come back with a quote.' : 'Tap the heart on your favourites and send them to us.'} <button className="link" onClick={() => openDrawer()}>Get a quote →</button></p>
+          )}
+        </section>
+
+        <section id="all-work" className="feed wrap" aria-labelledby="feed-title">
+          <div className="feed-head">
+            <div><p className="eyebrow">EVERYTHING WE'VE FITTED</p><h2 id="feed-title">All work</h2></div>
+            <div className="chips">
+              {[['all', 'All'], ...RANGES.map((item) => [item.id, item.name])].map(([id, label]) => (
+                <button key={id} className={`chip${feedFilter === id ? ' on' : ''}`} aria-pressed={feedFilter === id} onClick={() => { setFeedFilter(id); setFeedLimit(8) }}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="masonry">
+            {feedList.slice(0, feedLimit).map((item) => (
+              <div className="tile" key={item.id}>
+                <button className="tile-open" onClick={() => openLightbox(feedList.map((p) => p.id), feedList.findIndex((p) => p.id === item.id))} aria-label={`View ${item.alt}`}>
+                  <img src={item.thumb} alt={item.alt} loading="lazy" decoding="async" width={item.w} height={item.h} style={{ aspectRatio: `${item.w} / ${item.h}` }} />
+                  <span className="tile-label">{item.tag || item.rangeName}</span>
+                </button>
+                <button className={`heart sm${saved.includes(item.id) ? ' on' : ''}`} onClick={() => toggleShort(item.id)} aria-pressed={saved.includes(item.id)} aria-label={saved.includes(item.id) ? 'Remove from shortlist' : 'Add to shortlist'}><Heart filled={saved.includes(item.id)} /></button>
+              </div>
+            ))}
+          </div>
+          <div ref={sentinel} className="sentinel" aria-hidden="true" />
+          {feedLimit < feedList.length
+            ? <div className="load-more"><button className="btn ghost" onClick={() => setFeedLimit((limit) => limit + 8)}>Show more</button></div>
+            : <p className="end">That's the lot for now. <button className="link" onClick={() => openDrawer()}>Tell us what you need →</button></p>}
+        </section>
+
+        <section id="services" className="services wrap" aria-labelledby="services-title">
+          <p className="eyebrow">ALSO FROM MULTIFIX</p>
+          <h2 id="services-title">More than doors and windows</h2>
+          <p className="section-lede">Ask for photos and pricing on any of these. We reply on WhatsApp.</p>
+          <ul className="service-list">
+            {EXTRA_SERVICES.map((name) => (
+              <li key={name}><button onClick={() => openDrawer(name)}><span>{name}</span><i aria-hidden="true">Ask →</i></button></li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="contact" className="contact wrap" aria-labelledby="contact-title">
+          <div>
+            <p className="eyebrow">LET'S TALK</p>
+            <h2 id="contact-title">Ready when you are.</h2>
+            <p className="section-lede">Send your shortlist, or just tell us what you're planning.</p>
+            <div className="contact-actions">
+              <a className="btn" href={waLink('Hello Multifix, I would like to discuss a project.')} target="_blank" rel="noopener noreferrer" onClick={() => track('whatsapp_click', { source: 'contact' })}><WaIcon />Chat on WhatsApp</a>
+              <a className="btn ghost" href={telLink} onClick={() => track('call_click', { source: 'contact' })}>Call {CFG.phoneDisplay}</a>
+            </div>
+          </div>
+          <dl className="contact-card">
+            <div><dt>Visit</dt><dd><a href={CFG.mapUrl} target="_blank" rel="noopener noreferrer">{CFG.address}</a></dd></div>
+            <div><dt>Email</dt><dd><a href={`mailto:${CFG.email}`}>{CFG.email}</a></dd></div>
+            <div><dt>Phone</dt><dd><a href={telLink}>{CFG.phoneDisplay}</a></dd></div>
+          </dl>
+        </section>
+      </main>
+
+      <footer className="foot wrap">
+        <span>© {new Date().getFullYear()} {CFG.legalName}</span>
+        <button className="link" onClick={() => scrollToId('top')}>Back to top ↑</button>
+      </footer>
+
+      <div className="dock" role="group" aria-label="Quick actions">
+        <button onClick={() => openDrawer()}><Heart filled={saved.length > 0} />Shortlist{saved.length > 0 && <span className="badge">{saved.length}</span>}</button>
+        <a href={waLink('Hello Multifix, I would like to discuss a project.')} target="_blank" rel="noopener noreferrer" onClick={() => track('whatsapp_click', { source: 'dock' })}><WaIcon />WhatsApp</a>
+        <a href={telLink} onClick={() => track('call_click', { source: 'dock' })}>Call</a>
+      </div>
+
+      {saved.length > 0 && !drawer && (
+        <button className="fab" onClick={() => openDrawer()}><Heart filled />Send my shortlist ({saved.length})</button>
+      )}
+
+      {toast && <div className="toast" role="status">{toast}<button onClick={() => setToast('')} aria-label="Dismiss">×</button></div>}
+
+      {lb && (
+        <Lightbox
+          lb={lb}
+          setLb={setLb}
+          saved={saved}
+          onToggle={toggleShort}
+          onClose={closeLightbox}
+          onAsk={(item) => openDrawer(item.rangeName)}
+        />
+      )}
+
+      {drawer && <Drawer product={drawer.product} saved={saved} onRemove={toggleShort} onClose={() => setDrawer(null)} />}
+    </>
+  )
+}
+
+function useModal(ref, onClose) {
+  useEffect(() => {
+    const previous = document.activeElement
+    const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const first = modalRef.current?.querySelector('input, select, textarea, button:not(.x)')
+    const first = ref.current?.querySelector('[data-autofocus]') || ref.current?.querySelector('button, input, select, textarea, a[href]')
     first?.focus()
-
-    const handleKeys = (event) => {
-      if (event.key === 'Escape') {
-        setForm(false)
-        return
-      }
-      if (event.key === 'Tab') {
-        const nodes = [...(modalRef.current?.querySelectorAll('button, input, select, textarea, a[href]') || [])]
-          .filter((node) => !node.disabled && node.offsetParent !== null)
-        if (!nodes.length) return
-        const firstNode = nodes[0]
-        const lastNode = nodes[nodes.length - 1]
-        if (event.shiftKey && document.activeElement === firstNode) {
-          event.preventDefault()
-          lastNode.focus()
-        } else if (!event.shiftKey && document.activeElement === lastNode) {
-          event.preventDefault()
-          firstNode.focus()
-        }
-      }
+    const onKey = (event) => {
+      if (event.key === 'Escape') { onClose(); return }
+      if (event.key !== 'Tab') return
+      const nodes = [...(ref.current?.querySelectorAll('button, input, select, textarea, a[href]') || [])].filter((node) => !node.disabled && node.offsetParent !== null)
+      if (!nodes.length) return
+      const firstNode = nodes[0]
+      const lastNode = nodes[nodes.length - 1]
+      if (event.shiftKey && document.activeElement === firstNode) { event.preventDefault(); lastNode.focus() }
+      else if (!event.shiftKey && document.activeElement === lastNode) { event.preventDefault(); firstNode.focus() }
     }
-    document.addEventListener('keydown', handleKeys)
+    document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('keydown', handleKeys)
-      document.body.style.overflow = previousOverflow
-      lastFocus.current?.focus?.()
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+      previous?.focus?.()
     }
-  }, [form])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}
+
+function Lightbox({ lb, setLb, saved, onToggle, onClose, onAsk }) {
+  const ref = useRef(null)
+  const touch = useRef(null)
+  useModal(ref, onClose)
+  const total = lb.ids.length
+  const item = PHOTO_BY_ID[lb.ids[lb.i]]
+  const step = useCallback((d) => setLb((cur) => (cur ? { ...cur, i: (cur.i + d + total) % total } : cur)), [setLb, total])
 
   useEffect(() => {
-    if (!activeImage) return undefined
-    const handleKeys = (event) => {
-      if (event.key === 'Escape') setActiveImage(null)
-      if (event.key === 'ArrowLeft') {
-        setActiveImage((current) => {
-          const index = filteredWork.findIndex((item) => item.src === current.src)
-          return filteredWork[(index - 1 + filteredWork.length) % filteredWork.length]
-        })
-      }
-      if (event.key === 'ArrowRight') {
-        setActiveImage((current) => {
-          const index = filteredWork.findIndex((item) => item.src === current.src)
-          return filteredWork[(index + 1) % filteredWork.length]
-        })
-      }
+    const onKey = (event) => {
+      if (event.key === 'ArrowLeft') step(-1)
+      if (event.key === 'ArrowRight') step(1)
     }
-    document.addEventListener('keydown', handleKeys)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', handleKeys)
-      document.body.style.overflow = ''
-    }
-  }, [activeImage, filteredWork])
+    document.addEventListener('keydown', onKey)
+    ;[1, -1].forEach((d) => { const nb = PHOTO_BY_ID[lb.ids[(lb.i + d + total) % total]]; if (nb) new Image().src = nb.src })
+    return () => document.removeEventListener('keydown', onKey)
+  }, [lb, total, step])
 
-  const goto = (target) => {
-    setMenuOpen(false)
-    if (typeof target === 'number') {
-      const max = story.current ? story.current.offsetHeight - innerHeight : 0
-      window.scrollTo({ top: CH_P[target] * max, behavior: reduceMotion() ? 'auto' : 'smooth' })
-      return
-    }
-    document.getElementById(target)?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' })
-  }
+  if (!item) return null
+  const on = saved.includes(item.id)
+  return (
+    <div
+      ref={ref}
+      className="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.alt}
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onTouchStart={(event) => { touch.current = event.touches[0].clientX }}
+      onTouchEnd={(event) => {
+        if (touch.current === null) return
+        const delta = event.changedTouches[0].clientX - touch.current
+        if (Math.abs(delta) > 50) step(delta < 0 ? 1 : -1)
+        touch.current = null
+      }}
+    >
+      <button className="lb-close" data-autofocus onClick={onClose} aria-label="Close">×</button>
+      <button className="lb-nav prev" onClick={() => step(-1)} aria-label="Previous photograph">←</button>
+      <figure>
+        <img key={item.id} src={item.src} alt={item.alt} />
+        <figcaption>
+          <span>{item.rangeName}{item.tag ? ` · ${item.tag}` : ''} · {lb.i + 1} / {total}</span>
+          <span className="lb-actions">
+            <button className={`btn sm ghost${on ? ' on' : ''}`} onClick={() => onToggle(item.id)} aria-pressed={on}><Heart filled={on} />{on ? 'Shortlisted' : 'Shortlist'}</button>
+            <button className="btn sm" onClick={() => { onClose(); setTimeout(() => onAsk(item), 60) }}><WaIcon />Ask about this</button>
+          </span>
+        </figcaption>
+      </figure>
+      <button className="lb-nav next" onClick={() => step(1)} aria-label="Next photograph">→</button>
+    </div>
+  )
+}
 
-  const setOverride = (key, value) => {
-    setOv((state) => ({ ...state, [key]: value }))
-    sc.current?.setOverride(key, value)
-  }
-
-  const hot = panel ? HOTSPOTS[panel] : null
-  const quoteMessage = hot
-    ? `Hello, I would like to enquire about ${hot.product}${hot.kind === 'finish' ? ` in ${finish.toLowerCase()}` : ''}.`
-    : 'Hello, I would like to discuss a project.'
-
-  const openQuote = () => {
-    setPanel(null)
-    setSent(false)
-    setPreparedMessage('')
-    setForm(true)
-  }
+function Drawer({ product, saved, onRemove, onClose }) {
+  const ref = useRef(null)
+  const [sent, setSent] = useState(null)
+  useModal(ref, onClose)
+  const options = [...RANGES.map((r) => r.name), ...EXTRA_SERVICES]
 
   const submit = (event) => {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const get = (key) => (values.get(key) || '').toString().trim()
-    const message = [
-      `Hello, I would like to discuss a project.`,
-      `Name: ${get('name')}`,
-      `Phone: ${get('phone')}`,
-      `Project type: ${get('type')}`,
-      `Product or service: ${get('product')}`,
-      `Location: ${get('location') || 'Not provided'}`,
-      get('notes') && `Project details: ${get('notes')}`,
-    ].filter(Boolean).join('\n')
-    setPreparedMessage(message)
-    // Demo mode: keep the enquiry local; connect the client's preferred contact channel before launch.
-    setSent(true)
+    const lines = ['Hello Multifix, I would like a quote.']
+    if (get('name')) lines.push(`Name: ${get('name')}`)
+    if (get('area')) lines.push(`Area: ${get('area')}`)
+    if (get('product')) lines.push(`Interested in: ${get('product')}`)
+    if (get('notes')) lines.push(`Project: ${get('notes')}`)
+    if (saved.length) {
+      lines.push('', 'Designs I shortlisted on your website:')
+      saved.forEach((id, i) => lines.push(`${i + 1}. ${PHOTO_BY_ID[id].rangeName} - ${siteBase()}#p/${id}`))
+    }
+    const url = waLink(lines.join('\n'))
+    track('whatsapp_click', { source: 'drawer', shortlist: saved.length, product: get('product') })
+    window.open(url, '_blank', 'noopener')
+    setSent(url)
   }
 
   return (
-    <>
-      <canvas id="c" ref={cv} aria-label="Illustrative 3D architectural products showroom. Scroll to explore." />
-      <div className="shade" aria-hidden="true" />
-      <div className="lb t" aria-hidden="true" /><div className="lb b" aria-hidden="true" />
-      <div id="load" ref={load} aria-label="Loading architectural showroom demo">
-        <img src="/brand/demo-logo.svg" alt="Your Brand" />
-        <i />
-      </div>
+    <div className="drawer-wrap" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <form ref={ref} className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" onSubmit={submit}>
+        <button type="button" className="x" onClick={onClose} aria-label="Close">×</button>
+        <p className="eyebrow">YOUR ENQUIRY</p>
+        <h3 id="drawer-title">{saved.length ? 'Send your shortlist' : 'Tell us what you need'}</h3>
 
-      <section id="fb" aria-label="3D tour fallback">
-        <img src="/work/sliding-doors-01.webp" alt="" className="fb-image" />
-        <div className="fb-content">
-          <img src="/brand/demo-logo.svg" alt="Your Brand" className="fb-logo" />
-          <p>Aluminium · Granite · Glass</p>
-          <h1>Doors, windows and glasswork for your space.</h1>
-          <p>A flexible digital showroom concept. Replace the sample imagery and add your business details before launch.</p>
-          <div className="fb-actions">
-            <a className="btn" href="#our-work">View installations</a>
-            <a className="btn ghost" href="#contact">Preview enquiry</a>
-          </div>
-        </div>
-      </section>
-
-      <header className="bar">
-        <button className="brand" onClick={() => goto(0)} aria-label="Your Brand home">
-          <img src="/brand/demo-mark.svg" alt="" />
-          <span><b>Your Brand</b><small>ALUMINIUM · GLASS · INTERIORS</small></span>
-        </button>
-        <nav className={menuOpen ? 'open' : ''} aria-label="Main navigation">
-          {NAV.map(([name, target]) => (
-            <button key={name} onClick={() => goto(target)} aria-current={typeof target === 'number' && chapter === target ? 'true' : undefined}>{name}</button>
-          ))}
-        </nav>
-        <button className="menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
-          <span /><span />
-        </button>
-        <button className="btn sm" onClick={openQuote}>Request a quote</button>
-      </header>
-
-      <ol className="dots" aria-label="3D tour chapters">
-        {CAPS.map((caption, index) => (
-          <li key={caption}>
-            <button onClick={() => goto(index)} aria-label={`Chapter ${index + 1}: ${caption}`} aria-current={chapter === index ? 'step' : undefined} />
-          </li>
-        ))}
-      </ol>
-
-      <main aria-live="polite">
-        {CAPS.map((caption, index) => (
-          <div key={caption} className={'cap' + (index === 0 ? ' hero' : '') + (index === CHAPTERS - 1 ? ' last' : '')}>
-            {index === 0 ? <h1>{caption}</h1> : <h2>{caption}</h2>}
-            {index === 0 && (
-              <>
-                <p className="hero-sub">Aluminium doors and windows, kitchen stable doors, shower cubicles, glazing and finishing work.</p>
-                <div className="hero-cta">
-                  <a className="btn" href="#our-work">Explore installations</a>
-                  <button className="btn ghost" onClick={openQuote}>Discuss a project</button>
-                </div>
-                <span className="hint"><i />Scroll to explore</span>
-              </>
-            )}
-            {index === CHAPTERS - 1 && (
-              <div className="cta">
-                <button className="btn" onClick={openQuote}>Start your project</button>
-                <a className="btn ghost" href="#contact">
-                  <Icon d={WA_PATH} />Preview enquiry
-                </a>
-              </div>
-            )}
-          </div>
-        ))}
-        <div id="story" ref={story} aria-hidden="true" />
-      </main>
-
-      {Object.keys(HOTSPOTS).map((id) => (
-        <button
-          key={id}
-          data-id={id}
-          className={'hs' + (panel === id ? ' on' : '')}
-          aria-label={`Explore ${HOTSPOTS[id].title}`}
-          aria-expanded={panel === id}
-          aria-controls="hotspot-panel"
-          aria-hidden={!hsOn}
-          tabIndex={hsOn ? 0 : -1}
-          onClick={() => setPanel((current) => current === id ? null : id)}
-        ><i /></button>
-      ))}
-
-      {hot && hsOn && (
-        <aside className="panel" id="hotspot-panel" role="dialog" aria-label={hot.title} aria-modal="false">
-          <button className="x" onClick={() => setPanel(null)} aria-label="Close product details">×</button>
-          {hot.photos?.length > 0 && (
-            <div className="panel-gallery">
-              {hot.photos.map((src) => (
-                <img key={src} src={thumbFor(src)} alt={`${hot.title} sample image`} loading="lazy" decoding="async" />
-              ))}
-            </div>
-          )}
-          <div className="panel-copy">
-            <p className="eyebrow">PRODUCT DEMO</p>
-            <h3>{hot.title}</h3>
-            <p>{hot.description}</p>
-          </div>
-          {hot.kind === 'finish' && (
-            <div className="row sw-row" aria-label="Illustrative frame finishes">
-              {Object.entries(FINISHES).map(([name, value]) => (
-                <button
-                  key={name}
-                  className="sw"
-                  title={name}
-                  aria-label={`Select ${name} frame finish`}
-                  aria-pressed={finish === name}
-                  style={{ background: value.css }}
-                  onClick={() => setFinish(name)}
-                />
-              ))}
-              <span className="lab">{finish}</span>
-            </div>
-          )}
-          {hot.kind === 'shower' && (
-            <div className="row">
-              <button className="pill" aria-pressed={ov.door === true} onClick={() => setOverride('door', ov.door === true ? false : true)}>Move shower door</button>
-              <button className="pill" aria-pressed={ov.water !== false} onClick={() => setOverride('water', ov.water === false ? true : false)}>Show water</button>
-            </div>
-          )}
-          {hot.kind === 'shop' && (
-            <div className="row">
-              <button className="pill" aria-pressed={ov.shop === true} onClick={() => setOverride('shop', true)}>Open entrance</button>
-              <button className="pill" aria-pressed={ov.shop === false} onClick={() => setOverride('shop', false)}>Close entrance</button>
-            </div>
-          )}
-          <button className="btn sm" onClick={openQuote}>Preview this enquiry flow</button>
-        </aside>
-      )}
-
-      <section className="service-section" aria-labelledby="services-title">
-        <div className="section-wrap">
-          <p className="eyebrow">WHAT WE CAN SHOW</p>
-          <h2 id="services-title">Practical work.<br /><em>Considered details.</em></h2>
-          <p className="section-lede">Explore a sample range of architectural products and finishes. This demonstration uses illustrative 3D scenes and sample installation imagery.</p>
-          <div className="service-grid">
-            {GROUPS.map((group, index) => (
-              <article className="service-card" key={group.title}>
-                <span className="service-no">0{index + 1}</span>
-                <h3>{group.title}</h3>
-                <p>{group.intro}</p>
-                <ul>{group.items.map((item) => <li key={item}>{item}</li>)}</ul>
-              </article>
+        {saved.length > 0 && (
+          <ul className="short-list" aria-label="Shortlisted designs">
+            {saved.map((id) => (
+              <li key={id}>
+                <img src={PHOTO_BY_ID[id].thumb} alt={PHOTO_BY_ID[id].alt} />
+                <button type="button" onClick={() => onRemove(id)} aria-label={`Remove ${PHOTO_BY_ID[id].alt} from shortlist`}>×</button>
+              </li>
             ))}
+          </ul>
+        )}
+
+        {sent ? (
+          <div className="sent">
+            <p>Opening WhatsApp with your enquiry. If nothing opened, tap the button.</p>
+            <a className="btn" href={sent} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
           </div>
-        </div>
-      </section>
-
-      <section className="work-section" id="our-work" aria-labelledby="work-title">
-        <div className="section-wrap">
-          <div className="work-heading">
-            <div>
-              <p className="eyebrow">PRODUCT COLLECTION DEMO</p>
-              <h2 id="work-title">Work that <em>speaks.</em></h2>
-            </div>
-            <p className="work-intro">Browse by product. Each collection opens a focused gallery of sample project imagery.</p>
-          </div>
-
-          {filter === 'all' ? (
-            <>
-              <div className="collection-summary">
-                <span><b>{collections.length}</b> collections</span>
-                <i aria-hidden="true" />
-                <span><b>{WORK.length}</b> installation photographs</span>
-              </div>
-              <div className="collection-showcase" onTouchStart={handleCarouselTouchStart} onTouchEnd={handleCarouselTouchEnd}>
-                <button className="carousel-arrow carousel-prev" onClick={() => moveCollection(-1)} aria-label="Previous collection">←</button>
-                <div className="collection-stage" aria-roledescription="carousel" aria-label="Sample product collections">
-                  {collections.map((collection, index) => {
-                    const rawOffset = index - activeCollectionIndex
-                    const half = Math.floor(collections.length / 2)
-                    const offset = rawOffset > half ? rawOffset - collections.length : rawOffset < -half ? rawOffset + collections.length : rawOffset
-                    const copy = COLLECTION_COPY[collection.id] || { line: 'Made to fit your space.', detail: 'Explore this product collection.' }
-                    return (
-                      <button
-                        className={`showcase-card${offset === 0 ? ' is-active' : ''}`}
-                        key={collection.id}
-                        style={{ '--card-offset': offset, '--card-order': Math.abs(offset) }}
-                        onClick={() => offset === 0 ? chooseCollection(collection.id) : setActiveCollectionIndex(index)}
-                        aria-label={offset === 0 ? `Explore ${collection.label}, ${collection.count} photographs` : `Show ${collection.label}`}
-                        aria-current={offset === 0 ? 'true' : undefined}
-                        tabIndex={Math.abs(offset) > 1 ? -1 : 0}
-                      >
-                        <img className="showcase-image" src={collection.cover.thumb} alt="" loading={Math.abs(offset) > 1 ? 'lazy' : 'eager'} decoding="async" />
-                        <span className="showcase-shade" aria-hidden="true" />
-                        <span className="showcase-count">{String(collection.count).padStart(2, '0')} PHOTOS</span>
-                        <span className="showcase-index">{String(index + 1).padStart(2, '0')} / {String(collections.length).padStart(2, '0')}</span>
-                        <span className="showcase-copy">
-                          <small> SAMPLE COLLECTION {String(index + 1).padStart(2, '0')}</small>
-                          <strong>{collection.label}</strong>
-                          <em>{copy.line}</em>
-                          <span className="showcase-description">{copy.detail}</span>
-                          <span className="showcase-cta">EXPLORE COLLECTION <b>↗</b></span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <button className="carousel-arrow carousel-next" onClick={() => moveCollection(1)} aria-label="Next collection">→</button>
-              </div>
-              <div className="collection-controls">
-                <div className="collection-dots" aria-label="Choose a collection">
-                  {collections.map((collection, index) => (
-                    <button key={collection.id} className={index === activeCollectionIndex ? 'active' : ''} onClick={() => setActiveCollectionIndex(index)} aria-label={`Show ${collection.label}`} aria-current={index === activeCollectionIndex ? 'true' : undefined} />
-                  ))}
-                </div>
-                <span className="collection-current">{String(activeCollectionIndex + 1).padStart(2, '0')} <i>/</i> {String(collections.length).padStart(2, '0')}</span>
-              </div>
-              <p className="collection-hint">SWIPE OR USE THE ARROWS TO EXPLORE · SELECT THE CENTRE CARD TO VIEW PHOTOGRAPHS</p>
-            </>
-          ) : (
-            <>
-              <div className="collection-detail-head">
-                <button className="back-collections" onClick={() => chooseCollection('all')}>
-                  <span aria-hidden="true">←</span> All collections
-                </button>
-                <div className="detail-title-row">
-                  <div>
-                    <p className="detail-kicker">SELECTED COLLECTION</p>
-                    <h3>{collections.find((item) => item.id === filter)?.label}</h3>
-                  </div>
-                  <span className="detail-count">{filteredWork.length} PHOTOS</span>
-                </div>
-              </div>
-              <div className={`photo-grid${filteredWork.length <= 2 ? ' photo-grid-compact' : ''}`}>
-                {filteredWork.slice(0, visiblePhotoCount).map((item, index) => (
-                  <button className={`photo-card photo-card-${index % 6}`} key={item.src} onClick={() => setActiveImage(item)} aria-label={`View ${item.label} photograph ${index + 1}`}>
-                    <img src={item.thumb} alt={item.alt} loading="lazy" decoding="async" fetchPriority="low" />
-                    <span className="photo-card-index">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="photo-card-caption">{item.label}</span>
-                    <span className="photo-card-expand" aria-hidden="true">↗</span>
-                  </button>
-                ))}
-              </div>
-              {visiblePhotoCount < filteredWork.length && (
-                <div className="load-more-wrap">
-                  <button className="load-more" onClick={() => setVisiblePhotoCount((count) => Math.min(count + 6, filteredWork.length))}>
-                    Load more photographs <span>＋</span>
-                  </button>
-                  <p>{Math.min(visiblePhotoCount, filteredWork.length)} of {filteredWork.length} photographs shown</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="contact-section" id="contact" aria-labelledby="contact-title">
-        <div className="section-wrap contact-layout">
-          <div>
-            <p className="eyebrow">YOUR NEXT PROJECT</p>
-            <h2 id="contact-title">Let's make<br /><em>it happen.</em></h2>
-            <p className="section-lede">Tell us what you are planning. This demo shows how a project enquiry could work once your contact details are connected.</p>
-          </div>
-          <div className="contact-card">
-            <p className="contact-label">YOUR BUSINESS CONTACTS</p>
-            <a href="#contact" className="contact-value">Add business phone</a>
-            <a href="#contact" className="contact-value">Add WhatsApp number</a>
-            <a href="#contact" className="contact-value">Add business email</a>
-            <a href="#contact" className="contact-value">Add business location</a>
-            <button className="btn" onClick={openQuote}>Prepare a project enquiry</button>
-          </div>
-        </div>
-      </section>
-
-      <footer className="site-footer">
-        <a className="footer-brand" href="#top" onClick={(event) => { event.preventDefault(); goto(0) }}>
-          <img src="/brand/demo-logo.svg" alt="Your Brand" />
-          <span>ALUMINIUM · GLASS · INTERIORS · DEMO</span>
-        </a>
-        <a href="#top" onClick={(event) => { event.preventDefault(); goto(0) }}>Back to top ↑</a>
-        <small>© {new Date().getFullYear()} Your Brand</small>
-      </footer>
-
-      {activeImage && (
-        <div className="image-viewer" role="dialog" aria-modal="true" aria-label={`${activeImage.label} photograph`} onClick={(event) => event.target === event.currentTarget && setActiveImage(null)}>
-          <button className="viewer-close" onClick={() => setActiveImage(null)} aria-label="Close photograph">×</button>
-          <button className="viewer-prev" onClick={() => {
-            const index = filteredWork.findIndex((item) => item.src === activeImage.src)
-            setActiveImage(filteredWork[(index - 1 + filteredWork.length) % filteredWork.length])
-          }} aria-label="Previous photograph">←</button>
-          <figure>
-            <img src={activeImage.src} alt={activeImage.alt} />
-            <figcaption>{activeImage.label}</figcaption>
-          </figure>
-          <button className="viewer-next" onClick={() => {
-            const index = filteredWork.findIndex((item) => item.src === activeImage.src)
-            setActiveImage(filteredWork[(index + 1) % filteredWork.length])
-          }} aria-label="Next photograph">→</button>
-        </div>
-      )}
-
-      {form && (
-        <div className="modal" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setForm(false)}>
-          <form ref={modalRef} onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="quote-title">
-            <button type="button" className="x" onClick={() => setForm(false)} aria-label="Close enquiry form">×</button>
-            <p className="eyebrow">DEMO ENQUIRY</p>
-            <h3 id="quote-title">Tell us about your project.</h3>
-            {sent ? (
-              <div className="sent-state">
-                <p>This is a demonstration enquiry. Connect your business WhatsApp or preferred enquiry system to activate submissions.</p>
-                <button className="btn" type="button" onClick={() => setForm(false)}>Close preview</button>
-              </div>
-            ) : (
-              <>
-                <label>Name<input name="name" required autoComplete="name" maxLength="100" /></label>
-                <label>Phone<input name="phone" type="tel" required autoComplete="tel" maxLength="40" /></label>
-                <div className="two">
-                  <label>Project type<select name="type" required>{PROJECT_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
-                  <label>Product / service<select name="product" required>{PRODUCTS.map((product) => <option key={product}>{product}</option>)}</select></label>
-                </div>
-                <label>Location<input name="location" autoComplete="address-level2" maxLength="120" /></label>
-                <label>Project details<textarea name="notes" rows="3" maxLength="1000" placeholder="Measurements, preferred finish or what you need done..." /></label>
-                <button className="btn" type="submit"><Icon d={WA_PATH} />Preview enquiry</button>
-                <small className="form-note">Demo only: no information is sent or stored. Add your approved contact destination before launch.</small>
-              </>
-            )}
-          </form>
-        </div>
-      )}
-    </>
+        ) : (
+          <>
+            <label>Your name<input name="name" autoComplete="name" maxLength="80" data-autofocus /></label>
+            <label>Suburb or area<input name="area" autoComplete="address-level2" maxLength="80" /></label>
+            <label>Interested in
+              <select name="product" defaultValue={product || ''}>
+                <option value="">Choose (optional)</option>
+                {options.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <label>Project details<textarea name="notes" rows="3" maxLength="600" placeholder="New build, renovation, rough sizes, timing…" /></label>
+            <button className="btn" type="submit"><WaIcon />Send on WhatsApp</button>
+            <small className="form-note">Opens WhatsApp with your message ready to send. Nothing is stored on this website.</small>
+          </>
+        )}
+      </form>
+    </div>
   )
 }

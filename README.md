@@ -1,65 +1,47 @@
-# Your Brand — Architectural Showroom Demo
+# Multifix Aluminium, Granite and Glass: website
 
-A reusable React + Vite + Three.js website demonstration for businesses working with aluminium doors, windows, glass and architectural finishes.
+React + Vite, no 3D, about 54 KB of JavaScript gzipped. Built for one outcome: **visitors spend their time exploring products**, then send us what they like on WhatsApp.
 
-This demo has **no client business identity or contact details**. It uses a neutral placeholder brand, sample product imagery, generic service copy and a non-submitting enquiry preview.
+## How the site keeps people exploring
 
-## Important demo disclosure
+| Tactic | What it does |
+|---|---|
+| Product wall as the hero | No brand speech first. Five range tiles with real photos are the first thing on screen, one tap from browsing. |
+| Inline explorer, not a gallery page | Swipe or arrow through a range in place, with a thumbnail strip. Full-screen view is one tap away. |
+| Hand-off slide | At the end of a range, the last slide offers the next range (preferring one the visitor has not seen). No dead ends. |
+| "Explored" meter | Sticky bar shows ticks per range and a progress meter. A range counts as explored after 3 photos viewed. |
+| Keep exploring cards | Unseen ranges are listed first. |
+| Shortlist hearts | Every photo can be hearted. Hearts persist on the device. |
+| One-tap WhatsApp shortlist | The enquiry arrives with the exact designs (deep links like `/#p/hinged-doors-02`), name, area and notes. Sales gets a qualified lead. |
+| Infinite "All work" feed | Mixed and interleaved so no product type dominates. |
+| One gentle nudge | After 6 photos viewed with no hearts, a single toast explains the shortlist. |
+| Mobile dock | Shortlist, WhatsApp and Call are always one thumb away. |
+| Light on data | About 2 MB of photos in total, thumbnails for grids, full images only in the viewer. |
 
-- The photographs are sample visual assets retained from a previous aluminium-and-glass website project. They are included only to demonstrate the gallery layout and must not be presented as another business's completed work.
-- Replace the sample images with the prospective client's own approved project photographs before launch.
-- Replace the placeholder brand with the client's logo, colours and approved wording.
-- Add the client's phone, WhatsApp, email, address, map link and preferred enquiry destination in `src/config.js` and the relevant UI.
-- The enquiry form is demonstration-only. It does not send, store or transmit visitor details.
-- The site metadata is set to `noindex,nofollow` to discourage search indexing of this presentation demo.
+## Measuring it
+`src/track.js` sends events to Plausible, Google Analytics (gtag) or a dataLayer if the client adds one. Nothing is sent otherwise.
 
-## Run locally
+Events: `range_select`, `photo_view`, `lightbox_open`, `shortlist_add`, `shortlist_remove`, `enquiry_open`, `whatsapp_click`, `call_click`.
 
+Suggested numbers to review after 30 days: photos viewed per session, share of sessions that view 2+ ranges, shortlist rate, WhatsApp clicks per 100 sessions.
+
+## Run
 ```bash
 npm install
 npm run dev
+npm test          # validates photos, config and metadata
+SITE_URL=https://your-domain npm run build
 ```
+Cloudflare Pages: framework Vite, build `npm run build`, output `dist`, Node 20+. Set the `SITE_URL` environment variable so social previews and structured data use absolute URLs.
 
-Integrity checks:
+## Editing content
+- Contact details and the extra services list: `src/config.js`
+- Photos, captions, tags, range blurbs: `src/data.js` (generated, safe to edit by hand)
+- Adding photos: edit the RANGES list in `tools/prepare-photos.py`, then run `python3 tools/prepare-photos.py <photo-folder>`. Ranges with fewer than 2 photos trigger a warning in `npm test` because they are dead ends.
 
-```bash
-npm test
-```
-
-Production build:
-
-```bash
-npm run build
-npm run preview
-```
-
-## Cloudflare Pages
-
-- Framework preset: Vite
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Node.js: 20 or newer
-
-## Main source files
-
-- `src/App.jsx`: 3D showroom UI, navigation, product panels, collection carousel, image gallery and enquiry preview.
-- `src/config.js`: neutral demo brand, generic product copy and empty contact fields.
-- `src/scene.js`: procedural Three.js environments, camera path, product hotspots and rendering lifecycle.
-- `src/work.js`: sample image collection metadata.
-- `src/styles.css`: responsive visual system and page layouts.
-- `public/work/`: sample WebP images and thumbnails used for layout demonstration.
-- `public/brand/`: generic placeholder demo mark and wordmark.
-
-## Included interactions
-
-- Scroll-led 3D showroom with static fallback.
-- 3D perspective collection carousel with image-card overlays.
-- Touch swipe, previous/next arrows and pagination dots.
-- Focused collection gallery with progressive photo reveal.
-- Full-size image viewer with keyboard navigation.
-- Demo enquiry modal that clearly indicates no message is sent.
-- Responsive layout and reduced-motion support.
-
-## Before using this for a real client
-
-Replace the brand, copy, photos, metadata, services and contact details. Verify all claims with the client and connect a real enquiry channel only after they approve it.
+## Before launch: confirm with the client
+- Business hours (Google lists "open 24 hours"; the site does not claim any hours yet)
+- The "5,700+ likes on Facebook" line (from the Google listing) and a Facebook link
+- Official logo file (the header uses a simple recreated mark and typed name)
+- The "Folding" tag on one sliding-door photo, and every photo caption
+- Which of granite cills, putty glazing, steel works, office partitioning and renovations have photos to add as new ranges
